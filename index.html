@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>雲端圖片直連工具</title>
+<meta name="description" content="把 Google 雲端硬碟的分享連結，轉成不用登入就能看圖、也能嵌入網頁的圖片網址。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="雲端圖片直連工具">
+<meta property="og:description" content="把 Google 雲端硬碟的分享連結，轉成不用登入就能看圖、也能嵌入網頁的圖片網址。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0d0f'/%3E%3Cpath d='M20 44L42 22M26 21h17v17' fill='none' stroke='%23e8251a' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700&family=Inter:wght@400;600&family=Noto+Sans+TC:wght@400;600;700&display=swap">
+<style>
+/* VOICE   everyday utility: calm, exact, nothing extra
+   IDEA    a control-room console: one input deck, a bank of switches, results as long labelled strips
+   PICTURE the live result strips with their preview thumbnails, file ID lit in signal red, size value as a chip
+   COLOUR  steel #d5dbe0 ground, white panels, black ink, alarm red; night #16191c, tips on a black band
+   TYPE    Inter Tight 700 for titles, Inter + Noto Sans TC for text, system mono for links
+   LAYOUT  laptop: title with live formula at right; paste deck beside switches; results full width; tips band. phone: paste, results, switches */
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#ffffff,#1f2428);--ink:light-dark(#0b0d0f,#eef1f3);--mute:light-dark(#47515a,#a7b1b9);--line:light-dark(#b3bcc4,#363d44);--soft:light-dark(#eef1f3,#272d33);--red:#d8231a;--redink:light-dark(#c01b12,#ff7b70);--redsoft:light-dark(#fde9e7,#3a201e);--deep:light-dark(#101316,#0b0d0f);--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;--sans:Inter,"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;--head:"Inter Tight","Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 var(--sans);overflow-x:clip;min-height:100svh;display:flex;flex-direction:column}
+.band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{width:100%;max-width:1240px;margin:0 auto}
+.top{padding-bottom:20px}
+.top .wrap{display:grid;gap:18px 32px;align-items:end}
+@media(min-width:900px){.top .wrap{grid-template-columns:minmax(0,1fr) auto}}
+h1{font:700 clamp(30px,4.4vw,44px)/1.05 var(--head);letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h2{font:700 18px/1.3 var(--head);margin:0}
+h3{font:700 16px/1.4 var(--head);margin:0 0 6px}
+p{margin:0}
+.lede{color:var(--mute);max-width:46ch}
+.formula{display:grid;gap:6px;padding:12px 16px;background:var(--panel);border:1px solid var(--line);border-radius:10px;font-size:14px}
+.formula div{display:grid;grid-template-columns:4.6em minmax(0,1fr);gap:10px;align-items:baseline}
+.formula .k{color:var(--mute);white-space:nowrap}
+code{font-family:var(--mono);overflow-wrap:anywhere}
+mark{background:none;color:inherit}
+mark.id{color:var(--redink);font-weight:700}
+mark.sz{display:inline-block;white-space:nowrap;line-height:1.3;background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:0 3px}
+.main{padding-top:0}
+.tool{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);grid-template-areas:"in" "out" "set"}
+@media(min-width:900px){.tool{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-areas:"in set" "out out"}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:clamp(16px,2.2vw,24px)}
+.p-in{grid-area:in;display:flex;flex-direction:column;gap:10px}
+.p-set{grid-area:set;container-type:inline-size;display:grid;gap:18px;align-content:start}
+.p-out{grid-area:out}
+.head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+.grow{flex:1 1 auto}
+textarea{flex:1 1 auto;width:100%;min-height:168px;resize:vertical;font:16px/1.55 var(--mono);color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.hint{font-size:14px;color:var(--mute)}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border:1px solid var(--ink);border-radius:8px;background:var(--ink);color:var(--panel);font:600 16px/1 var(--sans);text-decoration:none;white-space:nowrap;cursor:pointer}
+.btn:hover{background:color-mix(in srgb,var(--ink) 84%,var(--panel))}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.ghost:hover{background:var(--soft)}
+.btn.red{background:var(--red);border-color:var(--red);color:#fff}
+.btn.red:hover{background:color-mix(in srgb,var(--red) 86%,#000)}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+legend{padding:0;margin:0 0 8px;font-weight:600}
+.seg{display:grid;gap:4px;padding:4px;background:var(--soft);border:1px solid var(--line);border-radius:10px}
+.c6{grid-template-columns:repeat(3,minmax(0,1fr))}
+@container (min-width:400px){.c6{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.c2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.seg label{position:relative;display:block}
+.seg input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.seg span{display:flex;align-items:center;justify-content:center;min-height:44px;padding:0 6px;border-radius:7px;font-weight:600;white-space:nowrap}
+.seg label:hover span{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.seg input:checked+span{background:var(--ink);color:var(--panel)}
+.seg input:focus-visible+span{outline:2px solid var(--ink);outline-offset:2px}
+.p-set .hint{margin-top:8px}
+.cwrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:10px}
+.cwrow input{width:7.5em;min-height:44px;font:16px/1 var(--mono);padding:0 10px;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:8px}
+.cwrow .hint{flex-basis:100%;margin-top:0}
+.rows{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
+.row{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:8px 14px;align-items:center;padding:10px 12px 10px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.thumb{width:64px;height:64px;border-radius:8px;overflow:hidden;display:grid;place-items:center;background:var(--soft);border:1px solid var(--line);color:var(--mute);font-weight:700}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.row .out{line-height:1.5}
+.state{display:flex;align-items:center;gap:6px;margin-top:4px;font-size:14px;color:var(--mute)}
+.state.ok{color:var(--ink);font-weight:600}
+.state.fail{color:var(--redink)}
+.state svg{flex:none}
+.acts{display:flex;gap:8px}
+.note{margin-top:4px;font-size:14px;color:var(--mute)}
+.row.bad{background:var(--redsoft);border-color:color-mix(in srgb,var(--red) 45%,var(--line))}
+.row.bad .thumb{background:transparent;color:var(--redink);border-color:color-mix(in srgb,var(--red) 45%,var(--line));font-size:18px}
+.row.bad .msg{grid-column:2/-1}
+.row.bad strong{color:var(--redink);margin-right:10px}
+.row .src{display:block;font-size:14px;color:var(--mute);margin-top:2px}
+.empty{margin-top:14px;padding:18px;border:1px dashed var(--line);border-radius:10px;color:var(--mute);text-align:center}
+.row.flash{animation:flash .8s ease-out}
+@keyframes flash{from{background:color-mix(in srgb,var(--red) 20%,var(--panel))}to{background:var(--panel)}}
+@media(prefers-reduced-motion:reduce){.row.flash{animation:none}}
+@media(max-width:600px){.row{grid-template-columns:56px minmax(0,1fr);align-items:start}.thumb{width:56px;height:56px}.acts{grid-column:2}}
+.tips{background:var(--deep);color:#c6ced5;flex:1 0 auto}
+.tips h2,.tips h3{color:#fff}
+.tipgrid{display:grid;gap:22px 32px;margin-top:18px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:600px){.tipgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1000px){.tipgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.tips article{border-top:1px solid #3a434b;padding-top:12px}
+.fine{margin-top:26px;font-size:14px;color:#98a3ac}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+</style>
+</head>
+<body>
+<header class="band top">
+  <div class="wrap">
+    <div>
+      <h1>雲端圖片直連工具</h1>
+      <p class="lede">把 Google 雲端硬碟的分享連結，轉成不用登入就能看圖、也能嵌入網頁的網址。</p>
+    </div>
+    <div class="formula" aria-label="轉換方式">
+      <div><span class="k">分享連結</span><code>drive.google.com/file/d/<mark class="id">檔案ID</mark>/view</code></div>
+      <div><span class="k">直連網址</span><code id="fdirect"></code></div>
+    </div>
+  </div>
+</header>
+
+<main class="band main">
+  <div class="wrap tool">
+    <section class="panel p-in" aria-labelledby="h-in">
+      <div class="head">
+        <h2 id="h-in" class="grow"><label for="src">貼上分享連結</label></h2>
+        <button id="clear" class="btn ghost" type="button">清除</button>
+      </div>
+      <textarea id="src" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="https://drive.google.com/file/d/……/view?usp=sharing"></textarea>
+      <p class="hint">一行一個，也可以整段文字直接貼上。分享連結、open?id=、uc?id=、thumbnail?id=、lh3 網址或只有檔案 ID 都可以。</p>
+    </section>
+
+    <section class="panel p-set" aria-labelledby="h-set">
+      <h2 id="h-set">設定</h2>
+      <fieldset>
+        <legend>尺寸（寬度，像素）</legend>
+        <div class="seg c6">
+          <label><input type="radio" name="size" value="orig" checked><span>原始</span></label>
+          <label><input type="radio" name="size" value="2000"><span>2000</span></label>
+          <label><input type="radio" name="size" value="1600"><span>1600</span></label>
+          <label><input type="radio" name="size" value="1200"><span>1200</span></label>
+          <label><input type="radio" name="size" value="800"><span>800</span></label>
+          <label><input type="radio" name="size" value="custom"><span>自訂</span></label>
+        </div>
+        <div id="cwrow" class="cwrow" hidden>
+          <label for="cw">自訂寬度</label>
+          <input id="cw" type="number" inputmode="numeric" min="16" max="10000" step="1" value="1000">
+          <span>px</span>
+          <p id="cwmsg" class="hint" hidden>寬度請填 16 到 10000 之間的整數，現在先用原始尺寸。</p>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>輸出格式</legend>
+        <div class="seg c3">
+          <label><input type="radio" name="fmt" value="url" checked><span>網址</span></label>
+          <label><input type="radio" name="fmt" value="html"><span>HTML</span></label>
+          <label><input type="radio" name="fmt" value="md"><span>Markdown</span></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>網址樣式</legend>
+        <div class="seg c2">
+          <label><input type="radio" name="style" value="std" checked><span>標準</span></label>
+          <label><input type="radio" name="style" value="alt"><span>備用</span></label>
+        </div>
+        <p class="hint">備用網址會先經過 Google 縮圖服務再轉到圖片，標準的打不開時再換。</p>
+      </fieldset>
+    </section>
+
+    <section class="panel p-out" aria-labelledby="h-out">
+      <div class="head">
+        <h2 id="h-out">直連網址</h2>
+        <p id="count" class="hint grow"></p>
+        <button id="copyall" class="btn red" type="button" hidden>複製全部</button>
+      </div>
+      <ol id="rows" class="rows"></ol>
+      <p id="empty" class="empty" hidden></p>
+    </section>
+  </div>
+</main>
+
+<section class="band tips" aria-labelledby="h-tips">
+  <div class="wrap">
+    <h2 id="h-tips">用之前看一下</h2>
+    <div class="tipgrid">
+      <article><h3>先把檔案設成公開</h3><p>在雲端硬碟對檔案按「共用」，把一般存取權改成「知道連結的任何人」。沒公開的檔案，直連一樣要登入才看得到。</p></article>
+      <article><h3>看預覽就知道別人看不看得到</h3><p>每個結果左邊的預覽圖，是用不帶登入資訊的方式向 Google 讀取的。出現「不用登入就看得到」，別人打開也看得到；看不到就先檢查共用設定。</p></article>
+      <article><h3>尺寸怎麼選</h3><p>「原始」是原圖；選寬度會等比例縮小，原圖比較窄時不會放大。例如一張 2480×3507 的圖，原始約 1.2 MB，寬 1200 約 380 KB，放網頁載入快很多。</p></article>
+      <article><h3>為什麼不用 uc?export=view</h3><p>網路上常見的這種網址直接開可以看，但它會轉到只允許 Google 自家網站嵌入的位置，放進別的網站的 &lt;img&gt; 常常顯示不出來。這裡產生的網址一般網頁都能嵌入。</p></article>
+    </div>
+    <p class="fine">連結在你的瀏覽器裡轉換，這個網站不會收集或保存；預覽圖是直接向 Google 讀取。這是個人製作的小工具，與 Google 無關。</p>
+  </div>
+</section>
+<p id="status" class="sr" aria-live="polite"></p>
+
+<script>
+{
+const KEY = 'gdrive-direct-link-v1';
+const $ = id => document.getElementById(id);
+const ta = $('src'), rows = $('rows'), empty = $('empty'), count = $('count'), copyAll = $('copyall');
+const cwRow = $('cwrow'), cw = $('cw'), cwMsg = $('cwmsg'), clearBtn = $('clear'), status = $('status'), fdirect = $('fdirect');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const GURL = /(?:https?:\/\/)?(?:[\w-]+\.)*(?:google\.com|googleusercontent\.com|goo\.gl)\/[^\s"'<>，。、；！？「」『』（）()[\]{}]*/gi;
+const ANY = /https?:\/\/[^\s"'<>]+/gi;
+const BARE = /^[A-Za-z0-9_-]{25,}$/;
+const DOCS = /^\/(?:document|spreadsheets|presentation|forms|drawings)\//;
+const ERR = {
+  host: '這不是 Google 雲端硬碟的連結',
+  photos: 'Google 相簿的連結不能這樣轉換，請把照片放進雲端硬碟再分享',
+  folder: '這是資料夾連結，請改貼資料夾裡單張圖片的分享連結',
+  docs: '這是 Google 文件、試算表或簡報，不是圖片檔',
+  noid: '找不到檔案 ID，請確認貼的是完整的分享連結',
+  bad: '看不懂這個網址'
+};
+
+function parse(s) {
+  let u;
+  try { u = new URL(/^https?:\/\//i.test(s) ? s : 'https://' + s); } catch (e) { return { err: ERR.bad }; }
+  const h = u.hostname.toLowerCase(), p = u.pathname;
+  if (h === 'photos.app.goo.gl' || h === 'photos.google.com') return { err: ERR.photos };
+  if (!(/^(?:drive|docs)\.google\.com$/.test(h) || h === 'drive.usercontent.google.com' || /^lh\d+\.googleusercontent\.com$/.test(h))) return { err: ERR.host };
+  if (p.includes('/folders/')) return { err: ERR.folder };
+  if (h === 'docs.google.com' && DOCS.test(p)) return { err: ERR.docs };
+  const m = p.match(/\/d\/([A-Za-z0-9_-]{10,})/);
+  const id = m ? m[1] : (u.searchParams.get('id') || '');
+  if (!/^[A-Za-z0-9_-]{10,}$/.test(id)) return { err: ERR.noid };
+  return { id, rk: u.searchParams.has('resourcekey') };
+}
+
+function scan(text) {
+  const out = [];
+  for (const line of text.split(/\r?\n/)) {
+    const t = line.trim();
+    if (!t) continue;
+    const g = t.match(GURL);
+    if (g) { for (const s of g) out.push({ src: s, ...parse(s) }); continue; }
+    const a = t.match(ANY);
+    if (a) { for (const s of a) out.push({ src: s, err: ERR.host }); continue; }
+    if (BARE.test(t)) out.push({ src: t, id: t });
+  }
+  return out;
+}
+
+const pick = name => (document.querySelector('input[name="' + name + '"]:checked') || {}).value;
+function setRadio(name, val) { for (const r of document.getElementsByName(name)) if (r.value === val) r.checked = true; }
+
+function settings() {
+  const size = pick('size') || 'orig', fmt = pick('fmt') || 'url', style = pick('style') || 'std';
+  let w = 0;
+  if (size === 'custom') { const v = Number(cw.value); w = Number.isInteger(v) && v >= 16 && v <= 10000 ? v : 0; }
+  else if (size !== 'orig') w = Number(size);
+  cwRow.hidden = size !== 'custom';
+  cwMsg.hidden = !(size === 'custom' && !w);
+  return { size, fmt, style, w };
+}
+
+function build(id, st) {
+  const sz = st.w ? 'w' + st.w : 's0';
+  const segs = st.style === 'alt'
+    ? [['https://drive.google.com/thumbnail?id='], [id, 'id'], ['&sz='], [sz, 'sz']]
+    : [['https://lh3.googleusercontent.com/d/'], [id, 'id'], ['='], [sz, 'sz']];
+  const mark = list => list.map(([t, k]) => k ? '<mark class="' + k + '">' + esc(t) + '</mark>' : esc(t)).join('');
+  const url = segs.map(x => x[0]).join('');
+  const uhtml = mark(segs);
+  if (st.fmt === 'html') { segs.unshift(['<img src="']); segs.push(['" alt="">']); }
+  if (st.fmt === 'md') { segs.unshift(['![](']); segs.push([')']); }
+  return { url, uhtml, text: segs.map(x => x[0]).join(''), html: mark(segs) };
+}
+
+/* preview check: load without login info first (anonymous CORS); fall back to a normal load */
+const PREV = id => 'https://lh3.googleusercontent.com/d/' + id + '=w200';
+const ICON_OK = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const ICON_NO = '<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 15l5-5 4 4 3-3 6 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M4 21L20 3" stroke="currentColor" stroke-width="1.6"/></svg>';
+const STATE = {
+  wait: ['檢查中…', ''],
+  ok: [ICON_OK + '不用登入就看得到', 'ok'],
+  maybe: ['預覽正常，但無法確認別人看不看得到，請用無痕視窗測試', ''],
+  fail: ['看不到圖片：檔案可能還沒設成「知道連結的任何人」，或不是圖片檔', 'fail']
+};
+const checks = new Map();
+function thumbHTML(id) {
+  const s = checks.get(id);
+  if (s === 'ok') return '<img src="' + esc(PREV(id)) + '" alt="" crossorigin="anonymous" referrerpolicy="no-referrer">';
+  if (s === 'maybe') return '<img src="' + esc(PREV(id)) + '" alt="" referrerpolicy="no-referrer">';
+  if (s === 'fail') return ICON_NO;
+  return '';
+}
+function paint(id) {
+  const s = STATE[checks.get(id) || 'wait'];
+  for (const li of rows.querySelectorAll('li[data-id="' + id + '"]')) {
+    li.querySelector('.thumb').innerHTML = thumbHTML(id);
+    const el = li.querySelector('.state');
+    el.className = 'state ' + s[1];
+    el.innerHTML = s[0];
+  }
+}
+function check(id) {
+  if (checks.has(id)) return;
+  checks.set(id, 'wait');
+  const a = new Image();
+  a.crossOrigin = 'anonymous';
+  a.referrerPolicy = 'no-referrer';
+  a.onload = () => { checks.set(id, 'ok'); paint(id); };
+  a.onerror = () => {
+    const b = new Image();
+    b.referrerPolicy = 'no-referrer';
+    b.onload = () => { checks.set(id, 'maybe'); paint(id); };
+    b.onerror = () => { checks.set(id, 'fail'); paint(id); };
+    b.src = PREV(id);
+  };
+  a.src = PREV(id);
+}
+
+let items = [], saveT = 0;
+function save(st) {
+  clearTimeout(saveT);
+  saveT = setTimeout(() => {
+    try { localStorage.setItem(KEY, JSON.stringify({ v: ta.value, size: st.size, cw: cw.value, fmt: st.fmt, style: st.style })); } catch (e) {}
+  }, 250);
+}
+function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
+
+function render() {
+  const st = settings();
+  fdirect.innerHTML = build('檔案ID', st).uhtml.replace('https://', '');
+  items = scan(ta.value).map(x => x.id ? Object.assign(x, build(x.id, st)) : x);
+  const ok = items.filter(x => x.id).length, bad = items.length - ok;
+  rows.innerHTML = items.map((x, i) => {
+    if (!x.id) return '<li class="row bad"><div class="thumb" aria-hidden="true">!</div><div class="msg"><strong>無法轉換</strong>' + esc(x.err)
+      + '<code class="src">' + esc(x.src) + '</code></div></li>';
+    const s = STATE[checks.get(x.id) || 'wait'];
+    return '<li class="row" data-id="' + esc(x.id) + '"><div class="thumb">' + thumbHTML(x.id) + '</div>'
+      + '<div><code class="out">' + x.html + '</code><p class="state ' + s[1] + '">' + s[0] + '</p>'
+      + (x.rk ? '<p class="note">這是帶 resourcekey 的舊版連結，直連可能打不開，請用無痕視窗測試。</p>' : '') + '</div>'
+      + '<span class="acts"><button class="btn" type="button" data-i="' + i + '">複製</button>'
+      + '<a class="btn ghost" href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer">開啟</a></span></li>';
+  }).join('');
+  for (const x of items) if (x.id) check(x.id);
+  rows.hidden = !items.length;
+  empty.hidden = !!items.length;
+  empty.textContent = ta.value.trim() ? '這段文字裡找不到 Google 雲端硬碟的連結。' : '貼上連結後，直連網址會出現在這裡。';
+  count.textContent = items.length ? ok + ' 個可用' + (bad ? '，' + bad + ' 個無法轉換' : '') : '';
+  copyAll.hidden = ok < 2;
+  save(st);
+}
+
+async function copy(text, btn, row) {
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {}
+  if (!ok) {
+    try {
+      const t = document.createElement('textarea');
+      t.value = text; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+      document.body.appendChild(t); t.select(); ok = document.execCommand('copy'); t.remove();
+    } catch (e) {}
+  }
+  if (!btn.dataset.label) btn.dataset.label = btn.textContent;
+  btn.textContent = ok ? '已複製' : '請手動複製';
+  clearTimeout(btn._t);
+  btn._t = setTimeout(() => { btn.textContent = btn.dataset.label; }, 1800);
+  if (row && ok) { row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash'); }
+  if (row && !ok) {
+    const r = document.createRange(); r.selectNodeContents(row.querySelector('code'));
+    const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+  }
+  status.textContent = ok ? '已複製到剪貼簿' : '這個瀏覽器不讓網頁自動複製，請手動選取後複製';
+}
+
+rows.addEventListener('click', e => {
+  const b = e.target.closest('button[data-i]');
+  if (b) copy(items[Number(b.dataset.i)].text, b, b.closest('.row'));
+});
+copyAll.addEventListener('click', () => copy(items.filter(x => x.id).map(x => x.text).join('\n'), copyAll, null));
+
+let undo = null;
+const resetClear = () => { undo = null; clearBtn.textContent = '清除'; };
+clearBtn.addEventListener('click', () => {
+  if (undo !== null) { ta.value = undo; resetClear(); }
+  else if (ta.value) { undo = ta.value; ta.value = ''; clearBtn.textContent = '復原'; }
+  render(); ta.focus();
+});
+ta.addEventListener('input', () => { if (undo !== null) resetClear(); render(); });
+for (const r of document.querySelectorAll('.seg input')) r.addEventListener('change', render);
+cw.addEventListener('input', render);
+
+const saved = load();
+setRadio('size', saved.size); setRadio('fmt', saved.fmt); setRadio('style', saved.style);
+if (saved.cw) cw.value = saved.cw;
+ta.value = typeof saved.v === 'string' ? saved.v : '';
+render();
+}
+</script>
+</body>
+</html>
